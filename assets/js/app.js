@@ -17,11 +17,13 @@ const grain=new Uint8Array(65536);for(let y=0;y<256;y++)for(let x=0;x<256;x++){c
 {const t=gl.createTexture();gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,t);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,256,256,0,gl.RED,gl.UNSIGNED_BYTE,grain);gl.pixelStorei(gl.UNPACK_ALIGNMENT,4);for(const[k,v]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.REPEAT],[gl.TEXTURE_WRAP_T,gl.REPEAT]])gl.texParameteri(gl.TEXTURE_2D,k,v)}
 const none=gl.createVertexArray(),G={gl,H,N,prog,main,w:0,h:0,dpr:1,
  tex(unit,img){const t=gl.createTexture();gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([200,200,200,255]));for(const[k,v]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.MIRRORED_REPEAT],[gl.TEXTURE_WRAP_T,gl.MIRRORED_REPEAT]])gl.texParameteri(gl.TEXTURE_2D,k,v);if(img){const i=new Image;i.onload=()=>{gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,t);try{gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,i);}catch{G.fail?.();return}G.ready=1;G.once()};i.src=img}return t}};
-let raf=0,t0=performance.now();const calm=matchMedia('(prefers-reduced-motion:reduce)');
+let q=1,pace=16,seen=0,last=0,raf=0,t0=performance.now();const calm=matchMedia('(prefers-reduced-motion:reduce)');
 G.once=()=>{if(!raf)raf=requestAnimationFrame(frame)};
 function frame(now){raf=0;if(!cv.isConnected){gl.getExtension('WEBGL_lose_context')?.loseContext();return}
  if(!prepared()){setTimeout(G.once,50);return}
- const r=cv.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,innerWidth<760?1.5:1.35),w=Math.round(cv.clientWidth*d),h=Math.round(cv.clientHeight*d);if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}G.w=cv.clientWidth;G.h=cv.clientHeight;G.dpr=d;
+ // If this phone falls behind, paint with fewer dots. Smooth matters more than sharp here.
+ const dt=now-last;last=now;if(G.shown&&dt<250){pace+=(dt-pace)*.08;if(++seen>24&&pace>23&&q>.5){q*=.82;seen=0;pace=17}}
+ const r=cv.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,innerWidth<760?1.5:1.35)*q,w=Math.round(cv.clientWidth*d),h=Math.round(cv.clientHeight*d);if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}G.w=cv.clientWidth;G.h=cv.clientHeight;G.dpr=d;
  const on=r.bottom>0&&r.top<innerHeight;if(on){gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.disable(gl.BLEND);gl.useProgram(main.p);gl.bindVertexArray(none);gl.uniform2f(main.u('res'),G.w,G.h);gl.uniform1f(main.u('dpr'),d);const T=calm.matches?8:(now-t0)/1000;gl.uniform1f(main.u('time'),T);gl.uniform1f(main.u('dark'),document.documentElement.dataset.theme==='dark'?1:0);extra.set(G,T,calm.matches);gl.drawArrays(gl.TRIANGLES,0,3);if(G.ready&&!G.shown){G.shown=1;extra.shown?.()}extra.after?.(G,T,calm.matches)}
  if(!calm.matches&&on)raf=requestAnimationFrame(frame)}
 addEventListener('scroll',G.once,{passive:true});addEventListener('resize',G.once);document.addEventListener('click',()=>setTimeout(G.once,30));G.once();return G};
@@ -29,10 +31,11 @@ addEventListener('scroll',G.once,{passive:true});addEventListener('resize',G.onc
 // The holiday season: it turns itself on and off by the reader's own date. Out of season none of this is loaded into the painting.
 // Christmas, 20 to 30 December: snow, snowman, cottage and the lit tree. New Year, 31 December to 2 January: the year in stars, then the first sunrise.
 // Winter, 3 January to 5 February: the snow stays; the tree and the snowman are gone.
+// Mustard, 6 February to 10 March: the fields are in yellow flower.
 // Monsoon, 27 June to 25 September (the Met Department's normal dates for Delhi): soft rain, low clouds, mist and rings in the water.
 // To try another day: ?date=2026-12-25
 const TODAY=(()=>{const q=new URLSearchParams(location.search).get('date'),d=q?new Date(q+'T12:00'):new Date;return isNaN(d)?new Date:d})();
-const SEASON=(()=>{const m=TODAY.getMonth()+1,d=TODAY.getDate();return m===12&&d>=20&&d<=30?'christmas':m===12&&d===31||m===1&&d<=2?'newyear':m===1||m===2&&d<=5?'winter':m===6&&d>=27||m===7||m===8||m===9&&d<=25?'monsoon':''})(),WET=SEASON==='monsoon',SNOWY=!!SEASON&&!WET;
+const SEASON=(()=>{const m=TODAY.getMonth()+1,d=TODAY.getDate();return m===12&&d>=20&&d<=30?'christmas':m===12&&d===31||m===1&&d<=2?'newyear':m===1||m===2&&d<=5?'winter':m===2||m===3&&d<=10?'mustard':m===6&&d>=27||m===7||m===8||m===9&&d<=25?'monsoon':''})(),WET=SEASON==='monsoon',BLOOM=SEASON==='mustard',SNOWY=!!SEASON&&!WET&&!BLOOM;
 const NY=SEASON==='newyear',GREETING=NY?'Happy New Year':'';
 document.body.classList.toggle('snowy',SNOWY);
 const YEAR=(()=>{const P=['5,0 9.5,4 9.5,12 4.5,16 .5,11.5 .5,4.5 5,0','1.5,3 5.5,0 5,16','.5,3.5 5,0 9.5,4 6,9 .5,16 10,15.5','1,1.5 6,0 9,4 4.5,7.5 9.5,11.5 5.5,16 .5,14','7,16 7,0 .5,10.5 10,10.5','9,0 2,.5 1,7 6.5,6.5 9.5,11 5.5,16 .5,14.5','8,0 2.5,6 .5,11.5 4.5,16 9.5,12 5.5,7.5 1.2,9.5','.5,0 9.5,.5 3.5,16','5,7.5 1,4 5,0 9,4 5,7.5 9.5,12 5,16 .5,12 5,7.5','9,6 4,8 .5,4 4.5,0 9,3.5 9,6 7,16'],
@@ -50,7 +53,25 @@ vec3 monsoon(vec3 k,vec2 v,vec2 p,vec2 s,float nt){float l=dot(k,vec3(.3,.59,.11
  k+=rings(v)*smoothstep(.70,.80,v.y)*mix(vec3(.24),vec3(.18,.22,.31),nt);
  return k+rain(p)*mix(vec3(.46,.49,.52),vec3(.40,.47,.63),nt)*(.75+.25*s.y);}
 `};
-const SNOW=!SEASON?{decl:'',hush:'lost',under:'',over:'',fade:'.56,.90'}:WET?RAIN:{hush:NY?'1.':'lost',fade:'.65,.92',
+const FLOWERS={hush:'lost',fade:'.62,.93',under:'if(photo<.5)c=mustard(c,v);',over:'if(photo<.5)k=mix(k,k*vec3(1.34,1.16,.62)+vec3(.018,.012,0.),night*smoothstep(.655,.70,v.y));',decl:`
+vec3 mustard(vec3 c,vec2 v){
+ // no haystacks in a flowering field
+ vec2 a=abs(v-vec2(.3985,.650))-vec2(.040,.068),b=abs(v-vec2(.231,.665))-vec2(.0185,.034);c=mix(c,texture(pic,v+vec2(.088,0)).rgb,smoothstep(.008,.0,max(a.x,a.y*.6)));c=mix(c,texture(pic,v+vec2(.046,0)).rgb,smoothstep(.006,.0,max(b.x,b.y*.6)));
+ float land=smoothstep(.640,.664,v.y+(fb(vec2(v.x*46.,v.y*20.))-.47)*.020);if(land<.001)return c;
+ // rows of plants, painted from the back to the front; each row stands nearer and larger than the one behind it
+ float d=clamp((v.y-.640)/.36,0.,1.),L=d+.045,near=smoothstep(.015,.17,d),t=log(L/.045)*13.;float gust=ns(vec2((v.x-.6)*ratio/L*.8-time*.17,t*.35)),n=fb(vec2((v.x-.6)*ratio/L*1.6,t*.30)+4.);
+ vec3 gold=vec3(.86,.655,.13),f=mix(gold*(.90+.16*n),mix(vec3(.11,.14,.04),vec3(.30,.31,.08),n),near*.92);
+ for(int i=0;i<6;i++){float r=ceil(t)+float(i),Lr=.045*exp(r/13.),y=(Lr-L)/(Lr*.27),x=(v.x-.60)*ratio/Lr*25.+hh(vec2(r,3.))*37.+(gust-.5)*.55*y*y;
+  float id=floor(x),a=hh(vec2(id,r)),b=hh(vec2(id+41.,r+7.)),cx=.5+(a-.5)*.42,top=.62+.30*b,dx=fract(x)-cx,fl=ns(vec2(x*9.,y*8.5)+r*7.3)*.65+ns(vec2(x*19.,y*17.)+r*3.1)*.35;
+  f=mix(f,f*vec3(.80,.82,.74),near*.55*smoothstep(top+.22,top-.25,y));
+  f=mix(f,mix(vec3(.17,.23,.06),vec3(.36,.42,.12),y),near*.75*smoothstep(.10,.03,abs(dx+(y-.5)*.10*(a-.5)))*step(y,top)*step(.05,y));
+  float m=smoothstep(.10,.38,1.-length(vec2(dx/.46,(y-top)/.30))+(fl-.55)*1.55)*step(.10,hh(vec2(id+9.,r+3.)));
+  f=mix(f,mix(vec3(.66,.44,.05),vec3(.99,.84,.30),clamp(.42+(y-top)*1.7+(fl-.5)*1.3,0.,1.)),m*mix(.5,.95,near));}
+ f*=.88+.20*gust+.24*exp(-abs(v.x-sun.x)*4.)*(1.-d*.7);f*=mix(1.,.66,smoothstep(.55,1.,d));
+ f=mix(f,vec3(.86,.70,.50),.50*exp(-d*18.));
+ return mix(c,f*.90,land);}
+`};
+const SNOW=!SEASON?{decl:'',hush:'lost',under:'',over:'',fade:'.56,.90'}:WET?RAIN:BLOOM?FLOWERS:{hush:NY?'1.':'lost',fade:'.65,.92',
 under:'if(photo<.5)c=season(snowOn(noHay(c,u),u),v);',
 over:'if(photo<.5){k=hearth(k,v,night);'+(NY?'k=sunrise(k,v);k=mix(k,yearStars(k,v),1.-smoothstep(5.6,8.4,since));':SEASON==='christmas'?'k=tree(k,v);':'')+'}k=mix(k,vec3(.97,.98,1.),flakes(p)*.92);',
 decl:`
@@ -149,7 +170,7 @@ const art=()=>'marsh';
 const HOUR=()=>{const h=new URLSearchParams(location.search).get('hour');if(h!==null)return+h;const d=new Date;return d.getHours()+d.getMinutes()/60};
 const LIGHT=[[0,1,.0],[5,1,.0],[6.5,0,.75],[9,0,1],[15,0,1],[17.5,0,.15],[19,0,.0],[20.5,.8,.0],[22,1,0],[24,1,0]];
 const at=h=>{for(let i=1;i<LIGHT.length;i++){const a=LIGHT[i-1],b=LIGHT[i];if(h<=b[0]){const k=(h-a[0])/(b[0]-a[0]);return[a[1]+(b[1]-a[1])*k,a[2]+(b[2]-a[2])*k]}}return[1,0]};
-const FR=`uniform sampler2D pic;uniform vec2 off,sc;uniform float ratio,night,day,wake,sky,lift,sway,photo,whole;uniform vec2 sun,water;uniform float lost;${SNOW.decl}
+const FR=`uniform sampler2D pic;uniform vec2 off,sc;uniform float ratio,night,day,wake,sky,lift,sway,photo;uniform vec3 foot;uniform vec2 sun,water;uniform float lost;${SNOW.decl}
 void main(){vec2 p=gl_FragCoord.xy/dpr;p.y=res.y-p.y;vec2 s=p/res,u=off+s*sc,v=u;float hush=${SNOW.hush};
  float hs=step(0.,sun.x),wat=smoothstep(water.x,water.y,u.y)*step(0.,water.x);u.x+=wat*.0042*sin(u.y*260.+time*1.3+ns(vec2(u.x*14.,time*.3))*5.);
  float gr=smoothstep(.62,.72,u.y)*(1.-smoothstep(.80,.88,u.y))*hs;u.x+=gr*.0011*sin(time*.9+u.x*36.+u.y*60.);
@@ -162,7 +183,7 @@ void main(){vec2 p=gl_FragCoord.xy/dpr;p.y=res.y-p.y;vec2 s=p/res,u=off+s*sc,v=u
  vec2 g=floor(u*vec2(330.,162.));float st=step(.9965,hh(g))*(1.-smoothstep(sky*.25,max(sky*.8,.01),u.y))*step(.01,sky)*(1.-photo);vec2 f=fract(u*vec2(330.,162.))-.5;nt+=st*smoothstep(.35,.0,length(f))*(.45+.4*sin(time*1.4+hh(g+3.)*40.));
  vec3 k=mix(mix(dusk,dy,day),nt,night);k=mix(k,vec3(1.),(1.-dark)*(1.-night)*.38*smoothstep(.17,.0,s.y));${SNOW.over}
  vec3 G=mix(vec3(1.),vec3(.059,.067,.086),dark);
- float e=(fb(vec2(s.x*3.5+time*.015,s.y*3.))-.47)*.20;float m=1.-smoothstep(${SNOW.fade},s.y+e+.05*cos((s.x-.5)*6.));m=max(m,whole);o=vec4(mix(G,k,m)+(hh(p)-.5)*.012,1.)*smoothstep(0.,1.,wake);}`;
+ float fy=s.y*foot.x+foot.y,e=(fb(vec2(s.x*3.5+time*.015,fy*3.))-.47)*.20;float m=1.-smoothstep(${SNOW.fade},fy-foot.z+e+.05*cos((s.x-.5)*6.));o=vec4(mix(G,k,m)+(hh(p)-.5)*.012,1.)*smoothstep(0.,1.,wake);}`;
 // The New Year sunrise plays once on the homepage. Everywhere else the sun is already up.
 let dawn=0;const sunAge=(G,calm)=>{if(calm||document.body.dataset.view!=='home')return 20;if(!G.ready)return 0;dawn||=performance.now();return(performance.now()-dawn)/1000};
 function paint(){
@@ -171,7 +192,9 @@ function paint(){
  const still=()=>{if(cv.isConnected)cv.outerHTML=`<img class="still" src="${ASSETS}img/marsh.webp" alt="">`};const cv=document.querySelector('#main canvas:not(.end canvas)'),id=cv.dataset.pic||art(),K=ART[id];let made=0,T0=null,mx=0,gx=0,n=null,d=0;
  const G=GLX(cv,FR,{shown(){shown=true;document.querySelector('.sit')?.classList.add('on');clearTimeout(wait);if(soon){soon.classList.add('go');setTimeout(()=>soon.remove(),1300)}},set(G,T,calm){const{gl,main}=G;if(!made){made=1;G.fail=still;G.tex(0,ASSETS+'img/marsh.webp');G.once()}if(G.ready&&T0===null)T0=T;gx+=(mx-gx)*.04;
   const dk=document.documentElement.dataset.theme==='dark',L=at(HOUR()),age=sunAge(G,calm),ez=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x)},tn=NY?1-ez((age-4)/8)*(dk?.36:1):dk?1:0,td=NY?(dk?0:ez((age-9)/8)*.45):dk||L[0]>.5?0:L[1];document.body.classList.toggle('nightsky',!dk&&tn>.45);if(NY){gl.uniform1f(main.u('since'),age);gl.uniform1f(main.u('segn'),YEAR.length/4);gl.uniform4fv(main.u('seg[0]'),YEAR)}gl.uniform1f(main.u('lost'),cv.dataset.lost===undefined?0:1);if(n===null||calm){n=tn;d=td}n+=(tn-n)*.04;d+=(td-d)*.04;
-  const A=G.w/G.h,I=K.r;let sx=1,sy=1;if(A>I)sy=I/A;else sx=A/I;const z=A>I&&K.z||.97;sx*=z;sy*=z;gl.uniform2f(main.u('sc'),sx,sy);gl.uniform2f(main.u('off'),Math.min(1-sx,Math.max(0,(A>I?K.cw||.5:K.cx)-sx/2))+gx*.008,(1-sy)*(SNOWY&&A>2.4&&!K.photo?.7:K.oy));gl.uniform1f(main.u('ratio'),K.r);gl.uniform2f(main.u('sun'),...(K.sun||[-1,-1]));gl.uniform2f(main.u('water'),...(K.water||[-1,-1]));for(const k of['sky','lift','sway','photo'])gl.uniform1f(main.u(k),K[k]||0);gl.uniform1f(main.u('night'),n);gl.uniform1f(main.u('day'),d);gl.uniform1f(main.u('wake'),calm?1:T0===null?0:Math.min(1,(T-T0)/.9));gl.uniform1i(main.u('pic'),0);gl.uniform1i(main.u('nz'),1);gl.uniform1f(main.u('whole'),cv.dataset.whole?1:0)}});
+  const view=(w,h)=>{const A=w/h,I=K.r;let sx=1,sy=1;if(A>I)sy=I/A;else sx=A/I;const z=A>I&&K.z||.97;sx*=z;sy*=z;return[Math.min(1-sx,Math.max(0,(A>I?K.cw||.5:K.cx)-sx/2)),(1-sy)*(SNOWY&&A>2.4&&!K.photo?.7:K.oy),sx,sy]};
+  let V=view(G.w,G.h),foot=[1,0,0];const sit=SIT.now;if(sit){const a=view(sit.w,sit.h),k=sit.k,from=[a[0],a[1]+sit.y/sit.h*a[3],a[2]*G.w/sit.w,a[3]*G.h/sit.h];V=V.map((x,i)=>from[i]+(x-from[i])*k);V[0]+=Math.sin(T*.05)*.006*k;V[1]+=Math.sin(T*.037)*.004*k;foot=[G.h/sit.h*(1-k)+k,sit.y/sit.h*(1-k),k*1.05]}
+  gl.uniform2f(main.u('sc'),V[2],V[3]);gl.uniform2f(main.u('off'),V[0]+gx*.008,V[1]);gl.uniform3f(main.u('foot'),...foot);gl.uniform1f(main.u('ratio'),K.r);gl.uniform2f(main.u('sun'),...(K.sun||[-1,-1]));gl.uniform2f(main.u('water'),...(K.water||[-1,-1]));for(const k of['sky','lift','sway','photo'])gl.uniform1f(main.u(k),K[k]||0);gl.uniform1f(main.u('night'),n);gl.uniform1f(main.u('day'),d);gl.uniform1f(main.u('wake'),calm?1:T0===null?0:Math.min(1,(T-T0)/.9));gl.uniform1i(main.u('pic'),0);gl.uniform1i(main.u('nz'),1)}});
  if(!G)still();onpointermove=e=>{if(e.pointerType!=='touch')mx=e.clientX/innerWidth*2-1}}
 
 // Movement, with GSAP. Nothing inside an essay's text moves, and none of this runs for readers who ask their device for less motion.
@@ -258,7 +281,7 @@ function bindSearch(q0){ESSAYS=JSON.parse(document.getElementById('essays').text
 // Small animations: birds, and the comma that draws itself at the end of an essay. (The logo comma's flight to About is in partials/head.hbs.)
 const EXTRA=(()=>{const on=!matchMedia('(prefers-reduced-motion:reduce)').matches,me={on,get flew(){return document.documentElement.classList.contains('fly-in')}};if(!on)return me;
  // A few distant birds cross the sky, past the sun.
- let birds=0,rest=0;function flock(){cancelAnimationFrame(birds);clearTimeout(rest);const base=document.querySelector('#main canvas:not(.end canvas)');if(!base||SEASON||base.dataset.lost!==undefined)return;const c=document.createElement('canvas'),x=c.getContext('2d');c.setAttribute('aria-hidden','true');base.after(c);
+ let birds=0,rest=0;function flock(){cancelAnimationFrame(birds);clearTimeout(rest);const base=document.querySelector('#main canvas:not(.end canvas)');if(!base||SNOWY||WET||base.dataset.lost!==undefined)return;const c=document.createElement('canvas'),x=c.getContext('2d');c.setAttribute('aria-hidden','true');base.after(c);
   const small=innerWidth<760,B=[[0,0,1],[-26,9,.9],[-31,-10,.86],[-55,17,.8],[-60,-16,.92],[-88,6,.76]].map(([a,b,s],i)=>({a,b,s,p:i*1.7,r:6.4+i*.37})),span=small?5.2:7.5,time=small?20:26;let t0=performance.now()+4000;
   (function frame(now){if(!c.isConnected)return;if(c.getBoundingClientRect().bottom<0){rest=setTimeout(()=>frame(performance.now()),1000);return}birds=requestAnimationFrame(frame);const w=c.clientWidth,h=c.clientHeight,d=Math.min(2,devicePixelRatio||1);if(c.width!==Math.round(w*d)){c.width=Math.round(w*d);c.height=Math.round(h*d)}x.setTransform(d,0,0,d,0,0);x.clearRect(0,0,w,h);
    let k=(now-t0)/1000/time;if(k<0)return;if(k>1){cancelAnimationFrame(birds);const wait=70000+Math.random()*60000;t0=now+wait;rest=setTimeout(()=>frame(performance.now()),wait);return}
@@ -271,33 +294,41 @@ const EXTRA=(()=>{const on=!matchMedia('(prefers-reduced-motion:reduce)').matche
  function sign(){const s=document.querySelector('.sign');if(!s)return;const t=document.createElement('span');t.append(...s.childNodes);s.insertAdjacentHTML('afterbegin',COMMA);s.querySelector('path').setAttribute('pathLength','1');s.append(t);s.classList.add('draw');const o=new IntersectionObserver(e=>{if(e.some(i=>i.isIntersecting)){s.classList.add('go');o.disconnect()}},{rootMargin:'0px 0px -12% 0px'});o.observe(s)}
  me.enter=v=>{if(v==='home')flock();if(v==='essay')sign()};return me})();
 
-// Sit here a while: the words go, the painting fills the screen, and there is quiet sound if the reader wants it.
-const SIT=(()=>{const $=(s,r=document)=>r.querySelector(s),calm=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;let box=null,home=null,held=[],idle=0,air=null,lock=null,busy=false;
- // All sound is made here from noise, so nothing is downloaded. Rain in the monsoon, wind over snow, and otherwise a breeze, with crickets when it is dark.
- function sound(){const C=new(window.AudioContext||webkitAudioContext),R=C.sampleRate,all=C.createGain(),lim=C.createDynamicsCompressor();all.gain.value=0;all.connect(lim).connect(C.destination);
-  const loop=(secs,fill)=>{const n=Math.floor(secs*R),b=C.createBuffer(2,n,R);for(let c=0;c<2;c++)fill(b.getChannelData(c),n,c);const s=C.createBufferSource();s.buffer=b;s.loop=true;s.start();return s};
-  const filt=(type,f,q=.7)=>{const x=C.createBiquadFilter();x.type=type;x.frequency.value=f;x.Q.value=q;return x},gain=v=>{const g=C.createGain();g.gain.value=v;return g},chain=(...a)=>{a.reduce((x,y)=>(x.connect(y),y)).connect(all)};
-  // smooth noise whose end runs into its start, so the loop is never heard
-  const soft=k=>(d,n)=>{const o=Math.floor(R*.5),t=new Float32Array(n+o);let v=0,m=0;for(let i=0;i<n+o;i++){v=v*k+(Math.random()*2-1)*(1-k);t[i]=v}for(let i=0;i<n;i++)d[i]=i<o?t[i]*(i/o)**.5+t[n+i]*(1-i/o)**.5:t[i];for(let i=0;i<n;i++)m=Math.max(m,Math.abs(d[i]));for(let i=0;i<n;i++)d[i]/=m};
-  const slow=(param,by,...hz)=>hz.forEach(h=>{const o=C.createOscillator(),g=gain(by/hz.length);o.frequency.value=h;o.connect(g).connect(param);o.start()});
-  const wind=(level,f)=>{const b=filt('bandpass',f,.55),g=gain(level);slow(g.gain,level*.6,.061,.103);slow(b.frequency,f*.35,.047,.083);chain(loop(9,soft(.985)),b,g)};
-  if(WET){chain(loop(7,soft(.35)),filt('highpass',320),filt('lowpass',3000,.4),gain(.22));chain(loop(6,soft(.99)),filt('lowpass',320),gain(.20));
-   chain(loop(8,(d,n)=>{for(let k=0;k<1500;k++){const at=Math.floor(Math.random()*(n-900)),f=1400+Math.random()*3600,a=(.03+Math.random()**5*.30);for(let i=0;i<800;i++)d[at+i]+=a*Math.exp(-i/110)*Math.sin(i*f*6.283/R)}}),gain(.22))}
+// Sit here a while: the words drift off, the view opens out from the homepage to the whole screen in one movement, and there is quiet sound if the reader wants it.
+const SIT=(()=>{const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)],calm=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;let box=null,idle=0,air=null,lock=null,show=null,leaving=false;const me={now:null};
+ // All sound is made from noise, so nothing is downloaded. A worker does the sums, so the painting never stutters. Rain in the monsoon, wind over snow, otherwise a breeze, with crickets when it is dark.
+ const SUMS=`onmessage=({data:L})=>{const R=22050;for(const[id,kind,secs,k]of L){const n=Math.floor(secs*R),out=[];for(let c=0;c<2;c++){const d=new Float32Array(n);
+  if(kind==='soft'){const o=R>>1,t=new Float32Array(n+o);let v=0,m=0;for(let i=0;i<n+o;i++){v=v*k+(Math.random()*2-1)*(1-k);t[i]=v}for(let i=0;i<n;i++){d[i]=i<o?t[i]*Math.sqrt(i/o)+t[n+i]*Math.sqrt(1-i/o):t[i];m=Math.max(m,Math.abs(d[i]))}for(let i=0;i<n;i++)d[i]/=m}
+  if(kind==='drops')for(let j=0;j<1500;j++){const at=Math.floor(Math.random()*(n-450)),f=1400+Math.random()*3600,a=.03+Math.pow(Math.random(),5)*.3;for(let i=0;i<400;i++)d[at+i]+=a*Math.exp(-i/55)*Math.sin(i*f*6.283/R)}
+  if(kind==='crickets')[[4150,.62,.8],[4480,.83,.35],[3890,1.07,.55]].forEach(([f,every,pan],q0)=>{for(let t=.2+q0*.27;t<secs-.4;t+=every*(1+Math.random()*.25)){if(Math.random()<.18)continue;for(let q=0;q<3;q++){const at=Math.floor((t+q*.045)*R),len=Math.floor(.027*R),a=.5*(c?pan:1-pan);for(let i=0;i<len;i++)d[at+i]+=a*Math.pow(Math.sin(i/len*3.1416),2)*Math.sin(i*f*6.283/R)}}});
+  out.push(d)}postMessage([id,out],out.map(x=>x.buffer))}postMessage(null)}`;
+ function sound(){const C=new(window.AudioContext||webkitAudioContext),all=C.createGain(),lim=C.createDynamicsCompressor();all.gain.value=0;all.connect(lim).connect(C.destination);C.resume?.().catch?.(()=>{});
+  const filt=(type,f,q=.7)=>{const x=C.createBiquadFilter();x.type=type;x.frequency.value=f;x.Q.value=q;return x},gain=v=>{const g=C.createGain();g.gain.value=v;return g},slow=(param,by,...hz)=>hz.forEach(h=>{const o=C.createOscillator(),g=gain(by/hz.length);o.frequency.value=h;o.connect(g).connect(param);o.start()});
+  const jobs=[],then=[],play=(kind,secs,k,...chain)=>{jobs.push([then.length,kind,secs,k]);then.push(chain)},wind=(level,f)=>{const b=filt('bandpass',f,.55),g=gain(level);slow(g.gain,level*.6,.061,.103);slow(b.frequency,f*.35,.047,.083);play('soft',9,.971,b,g)};
+  if(WET){play('soft',7,.12,filt('highpass',320),filt('lowpass',3000,.4),gain(.22));play('soft',6,.98,filt('lowpass',320),gain(.20));play('drops',8,0,gain(.22))}
   else if(SNOWY){wind(.42,260);wind(.10,900)}
-  else{wind(.40,340);wind(.07,2100);if(document.documentElement.dataset.theme==='dark'||HOUR()<6||HOUR()>19)chain(loop(11,(d,n,c)=>{[[4150,.62,.8],[4480,.83,.35],[3890,1.07,.55]].forEach(([f,every,pan],k)=>{for(let t=.2+k*.27;t<10.6;t+=every*(1+Math.random()*.25)){if(Math.random()<.18)continue;for(let q=0;q<3;q++){const at=Math.floor((t+q*.045)*R),len=Math.floor(.027*R),a=.5*(c?pan:1-pan);for(let i=0;i<len&&at+i<n;i++)d[at+i]+=a*Math.sin(i/len*3.1416)**2*Math.sin(i*f*6.283/R)}}})}),gain(.06))}
-  const to=(v,s)=>{const t=C.currentTime;all.gain.cancelScheduledValues(t);all.gain.setValueAtTime(all.gain.value,t);all.gain.linearRampToValueAtTime(v,t+s)};
-  return{on(){C.resume();to(.8,2.5)},off(){to(0,.8)},end(){to(0,.7);setTimeout(()=>C.close(),900)},hide(h){h?C.suspend():C.resume()}}}
- const wakeUp=()=>{if(!box)return;box.classList.remove('still-now');clearTimeout(idle);idle=setTimeout(()=>{if(box&&!box.contains(document.activeElement?.matches(':focus-visible')?document.activeElement:null))box.classList.add('still-now')},4200)};
+  else{wind(.40,340);wind(.07,2100);if(document.documentElement.dataset.theme==='dark'||HOUR()<6||HOUR()>19)play('crickets',11,0,gain(.06))}
+  const ready=new Promise(done=>{const w=new Worker(URL.createObjectURL(new Blob([SUMS],{type:'text/javascript'})));w.onmessage=({data})=>{if(!data){w.terminate();return done()}const[id,ch]=data,b=C.createBuffer(2,ch[0].length,22050);ch.forEach((x,c)=>b.copyToChannel(x,c));const s=C.createBufferSource();s.buffer=b;s.loop=true;[s,...then[id],all].reduce((x,y)=>(x.connect(y),y));s.start()};w.postMessage(jobs)});
+  let want=0;const to=(v,secs)=>{want=v;ready.then(()=>{if(want!==v)return;const t=C.currentTime;all.gain.cancelScheduledValues(t);all.gain.setValueAtTime(all.gain.value,t);all.gain.linearRampToValueAtTime(v,t+secs)})};
+  return{ready,on(){to(.8,3)},off(){to(0,1.2)},end(){to(0,1.3);setTimeout(()=>C.close(),1700)},hide(h){h?C.suspend():C.resume()}}}
+ const wakeUp=()=>{if(!box||leaving)return;box.classList.remove('still-now');clearTimeout(idle);idle=setTimeout(()=>{if(box&&!$('button:focus-visible',box))box.classList.add('still-now')},5200)};
  const awake=async()=>{try{if(box&&!document.hidden)lock=await navigator.wakeLock?.request('screen')}catch{}};
- function open(){if(box||busy)return;const cv=$('#main canvas:not(.end canvas)');if(!cv)return;home=cv.parentNode;held=[...home.children].filter(x=>x.tagName==='CANVAS');
-  box=document.createElement('dialog');box.className='sitting shut';box.setAttribute('aria-label','Sit here a while');box.innerHTML='<p class="hush" tabindex="-1" autofocus>Stay as long as you like.</p><div class="ways"><button type="button" class="hear" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="w" d="M15.5 9.5a4 4 0 0 1 0 5M18 7a7.5 7.5 0 0 1 0 10"/></svg><span></span></button><button type="button" class="leave">Back to the essays</button></div>';
-  const hear=$('.hear',box),say=on=>{hear.setAttribute('aria-pressed',on);$('span',hear).textContent=on?'Sound on':'Sound off';$('.w',hear).style.opacity=on?1:.15};say(false);
-  document.body.append(box);cv.dataset.whole=1;box.prepend(...held);box.showModal();document.documentElement.style.overflow='hidden';dispatchEvent(new Event('resize'));setTimeout(()=>box?.classList.remove('shut'),calm()?0:120);setTimeout(()=>$('.hush',box||document)&&($('.hush',box).style.opacity=0),5200);
-  let on=false;hear.onclick=()=>{on=!on;try{air??=sound();on?air.on():air.off();say(on)}catch{hear.remove()}};$('.leave',box).onclick=()=>history.state?.sit?history.back():close();
-  box.addEventListener('cancel',e=>{e.preventDefault();$('.leave',box).click()});for(const e of['pointermove','pointerdown','keydown','focusin'])box.addEventListener(e,wakeUp);history.pushState({sit:1},'');awake();wakeUp()}
- function close(){if(!box||busy)return;busy=true;clearTimeout(idle);air?.end();air=null;lock?.release?.().catch(()=>{});lock=null;const b=box;b.classList.add('shut');setTimeout(()=>{delete held[0].dataset.whole;home.prepend(...held);b.close();b.remove();box=null;busy=false;document.documentElement.style.overflow='';dispatchEvent(new Event('resize'));$('.sit')?.focus({preventScroll:true})},calm()?0:450)}
+ const words=()=>$$('.hero>*:not(canvas,.still)'),below=()=>$$('.cards>a,.allbtn,.end'),fliers=()=>$$('.hero>canvas').slice(1);
+ function open(){if(box)return;const cv=$('.hero>canvas');if(!cv)return;const r=cv.getBoundingClientRect(),root=document.documentElement,bar=innerWidth-root.clientWidth;leaving=false;
+  box=document.createElement('dialog');box.className='sitting';box.setAttribute('aria-label','Sit here a while');box.innerHTML=`<p class="hush" tabindex="-1" autofocus>${'Stay as long as you like.'.split(' ').map(w=>`<span>${w}</span>`).join(' ')}</p><div class="ways"><button type="button" class="hear" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="w" d="M15.5 9.5a4 4 0 0 1 0 5"/><path class="w" d="M18 7a7.5 7.5 0 0 1 0 10"/></svg><span>Sound off</span></button><button type="button" class="leave">Back to the essays</button></div>`;document.body.append(box);
+  me.now={k:0,w:r.width,h:r.height,y:-r.top};root.style.overflow='hidden';document.body.style.paddingRight=bar?bar+'px':'';document.body.classList.add('sitting-now');box.showModal();dispatchEvent(new Event('resize'));
+  let on=false;const hear=$('.hear',box);hear.onclick=()=>{on=!on;try{air??=sound();on?air.on():air.off();hear.setAttribute('aria-pressed',on);$('span',hear).textContent=on?'Sound on':'Sound off'}catch{hear.remove()}};$('.leave',box).onclick=()=>history.state?.sit?history.back():close();
+  box.addEventListener('cancel',e=>{e.preventDefault();$('.leave',box).click()});for(const e of['pointermove','pointerdown','keydown','focusin'])box.addEventListener(e,wakeUp);history.pushState({sit:1},'');awake();show?.kill();
+  if(calm()){me.now.k=1;gsap.set([...words(),...below(),'.bar'],{opacity:0});wakeUp();return}
+  const W=$$('.hush span',box),B=$$('.ways button',box);gsap.set([...words(),...below(),$('.bar')],{transition:'none'});gsap.set(W,{opacity:0,y:12});gsap.set(B,{opacity:0,y:26});
+  show=gsap.timeline().to(words().reverse(),{y:-26,opacity:0,duration:.75,stagger:.07,ease:'power2.in'},0).to('.bar',{y:-22,opacity:0,duration:.7,ease:'power2.in'},.05).to(below(),{y:70,opacity:0,duration:.95,stagger:.05,ease:'power2.in'},0).to(fliers(),{opacity:0,duration:.5},0)
+   .to(me.now,{k:1,duration:3,ease:'power2.inOut'},.25).to(fliers(),{opacity:1,duration:1.4},3.2).to(W,{opacity:1,y:0,duration:1.3,stagger:.11,ease:'power2.out'},2.1).to(B,{opacity:1,y:0,duration:1.1,stagger:.13,ease:'power3.out',onComplete:wakeUp},2.9).to(W,{opacity:0,y:-10,duration:1.2,stagger:.07,ease:'power1.in'},7)}
+ function close(){if(!box||leaving)return;leaving=true;clearTimeout(idle);air?.end();air=null;lock?.release?.().catch(()=>{});lock=null;show?.kill();box.classList.remove('still-now');const all=[...words(),...below(),$('.bar')];
+  const done=()=>{const b=box;box=null;me.now=null;document.body.classList.remove('sitting-now');document.documentElement.style.overflow='';document.body.style.paddingRight='';b.close();b.remove();gsap.set([...all,...fliers()],{clearProps:'opacity,transform,transition'});dispatchEvent(new Event('resize'));$('.sit')?.focus({preventScroll:true})};
+  if(calm())return done();
+  show=gsap.timeline({onComplete:done}).to($$('.ways button',box),{opacity:0,y:18,duration:.45,stagger:.05,ease:'power2.in'},0).to($$('.hush span',box),{opacity:0,duration:.4},0).to(fliers(),{opacity:0,duration:.4},0).to(me.now,{k:0,duration:1.9,ease:'power2.inOut'},.1).to(words(),{y:0,opacity:1,duration:.95,stagger:.07,ease:'power3.out'},1.05).to('.bar',{y:0,opacity:1,duration:.9,ease:'power3.out'},1.05).to(below(),{y:0,opacity:1,duration:1,stagger:.05,ease:'power3.out'},1.05)}
  addEventListener('popstate',()=>close());document.addEventListener('visibilitychange',()=>{air?.hide(document.hidden);awake()});
- return{ready(){const b=$('.sit');if(!b)return;b.onclick=open;$('.hero').addEventListener('click',e=>{if(e.target.tagName==='CANVAS'&&b.classList.contains('on'))open()})},sound}})();
+ return Object.assign(me,{ready(){const b=$('.sit');if(!b)return;b.onclick=open;$('.hero').addEventListener('click',e=>{if(e.target.tagName==='CANVAS'&&b.classList.contains('on'))open()})},sound})})();
 // Start the page.
 (()=>{const root=document.documentElement,$=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)],v=document.body.dataset.view;
  const label=()=>{$$('.theme').forEach(b=>{b.setAttribute('aria-label',root.dataset.theme==='dark'?'Switch to light':'Switch to dark');$('.word',b).textContent=root.dataset.theme==='dark'?'Light':'Dark'});$('meta[name=theme-color]').content=root.dataset.theme==='dark'?'#0f1116':'#ffffff'};label();
