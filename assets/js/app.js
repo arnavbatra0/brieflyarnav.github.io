@@ -47,7 +47,7 @@ vec3 monsoon(vec3 k,vec2 v,vec2 p,vec2 s,float nt){float l=dot(k,vec3(.3,.59,.11
  vec3 cl=mix(mix(vec3(.33,.37,.43),vec3(.70,.73,.76),smoothstep(.22,.74,b*.6+a*.4)),mix(vec3(.060,.078,.130),vec3(.185,.220,.330),smoothstep(.25,.75,b*.6+a*.4)),nt);
  k=mix(k,cl,up*(.55+.40*d));float g=length((v-sun)*vec2(ratio,1.)*vec2(.8,1.25));k+=(1.-lost)*mix(vec3(1.,.80,.58)*.26,vec3(.62,.74,1.)*.17,nt)*exp(-g*4.6)*(.75+.5*b);
  vec3 mist=mix(vec3(.72,.76,.79),vec3(.17,.205,.30),nt);k=mix(k,mist,(exp(-pow((v.y-.615)/.040,2.))*.62+.10*land)*(.7+.6*a));
- k+=rings(v)*smoothstep(.70,.80,v.y)*mix(vec3(.34),vec3(.20,.24,.34),nt);
+ k+=rings(v)*smoothstep(.70,.80,v.y)*mix(vec3(.24),vec3(.18,.22,.31),nt);
  return k+rain(p)*mix(vec3(.46,.49,.52),vec3(.40,.47,.63),nt)*(.75+.25*s.y);}
 `};
 const SNOW=!SEASON?{decl:'',hush:'lost',under:'',over:'',fade:'.56,.90'}:WET?RAIN:{hush:NY?'1.':'lost',fade:'.65,.92',
@@ -149,7 +149,7 @@ const art=()=>'marsh';
 const HOUR=()=>{const h=new URLSearchParams(location.search).get('hour');if(h!==null)return+h;const d=new Date;return d.getHours()+d.getMinutes()/60};
 const LIGHT=[[0,1,.0],[5,1,.0],[6.5,0,.75],[9,0,1],[15,0,1],[17.5,0,.15],[19,0,.0],[20.5,.8,.0],[22,1,0],[24,1,0]];
 const at=h=>{for(let i=1;i<LIGHT.length;i++){const a=LIGHT[i-1],b=LIGHT[i];if(h<=b[0]){const k=(h-a[0])/(b[0]-a[0]);return[a[1]+(b[1]-a[1])*k,a[2]+(b[2]-a[2])*k]}}return[1,0]};
-const FR=`uniform sampler2D pic;uniform vec2 off,sc;uniform float ratio,night,day,wake,sky,lift,sway,photo;uniform vec2 sun,water;uniform float lost;${SNOW.decl}
+const FR=`uniform sampler2D pic;uniform vec2 off,sc;uniform float ratio,night,day,wake,sky,lift,sway,photo,whole;uniform vec2 sun,water;uniform float lost;${SNOW.decl}
 void main(){vec2 p=gl_FragCoord.xy/dpr;p.y=res.y-p.y;vec2 s=p/res,u=off+s*sc,v=u;float hush=${SNOW.hush};
  float hs=step(0.,sun.x),wat=smoothstep(water.x,water.y,u.y)*step(0.,water.x);u.x+=wat*.0042*sin(u.y*260.+time*1.3+ns(vec2(u.x*14.,time*.3))*5.);
  float gr=smoothstep(.62,.72,u.y)*(1.-smoothstep(.80,.88,u.y))*hs;u.x+=gr*.0011*sin(time*.9+u.x*36.+u.y*60.);
@@ -162,16 +162,16 @@ void main(){vec2 p=gl_FragCoord.xy/dpr;p.y=res.y-p.y;vec2 s=p/res,u=off+s*sc,v=u
  vec2 g=floor(u*vec2(330.,162.));float st=step(.9965,hh(g))*(1.-smoothstep(sky*.25,max(sky*.8,.01),u.y))*step(.01,sky)*(1.-photo);vec2 f=fract(u*vec2(330.,162.))-.5;nt+=st*smoothstep(.35,.0,length(f))*(.45+.4*sin(time*1.4+hh(g+3.)*40.));
  vec3 k=mix(mix(dusk,dy,day),nt,night);k=mix(k,vec3(1.),(1.-dark)*(1.-night)*.38*smoothstep(.17,.0,s.y));${SNOW.over}
  vec3 G=mix(vec3(1.),vec3(.059,.067,.086),dark);
- float e=(fb(vec2(s.x*3.5+time*.015,s.y*3.))-.47)*.20;float m=1.-smoothstep(${SNOW.fade},s.y+e+.05*cos((s.x-.5)*6.));o=vec4(mix(G,k,m)+(hh(p)-.5)*.012,1.)*smoothstep(0.,1.,wake);}`;
+ float e=(fb(vec2(s.x*3.5+time*.015,s.y*3.))-.47)*.20;float m=1.-smoothstep(${SNOW.fade},s.y+e+.05*cos((s.x-.5)*6.));m=max(m,whole);o=vec4(mix(G,k,m)+(hh(p)-.5)*.012,1.)*smoothstep(0.,1.,wake);}`;
 // The New Year sunrise plays once on the homepage. Everywhere else the sun is already up.
 let dawn=0;const sunAge=(G,calm)=>{if(calm||document.body.dataset.view!=='home')return 20;if(!G.ready)return 0;dawn||=performance.now();return(performance.now()-dawn)/1000};
 function paint(){
  // If the painting is not ready quickly, show a still copy of it and fade over when it is.
  let wait=setTimeout(()=>{wait=null;if(!cv.isConnected||shown)return;soon=document.createElement('img');soon.className='still soon';soon.alt='';soon.src=ASSETS+'img/marsh.webp';cv.after(soon)},400),soon=null,shown=false;
  const still=()=>{if(cv.isConnected)cv.outerHTML=`<img class="still" src="${ASSETS}img/marsh.webp" alt="">`};const cv=document.querySelector('#main canvas:not(.end canvas)'),id=cv.dataset.pic||art(),K=ART[id];let made=0,T0=null,mx=0,gx=0,n=null,d=0;
- const G=GLX(cv,FR,{shown(){shown=true;clearTimeout(wait);if(soon){soon.classList.add('go');setTimeout(()=>soon.remove(),1300)}},set(G,T,calm){const{gl,main}=G;if(!made){made=1;G.fail=still;G.tex(0,ASSETS+'img/marsh.webp');G.once()}if(G.ready&&T0===null)T0=T;gx+=(mx-gx)*.04;
+ const G=GLX(cv,FR,{shown(){shown=true;document.querySelector('.sit')?.classList.add('on');clearTimeout(wait);if(soon){soon.classList.add('go');setTimeout(()=>soon.remove(),1300)}},set(G,T,calm){const{gl,main}=G;if(!made){made=1;G.fail=still;G.tex(0,ASSETS+'img/marsh.webp');G.once()}if(G.ready&&T0===null)T0=T;gx+=(mx-gx)*.04;
   const dk=document.documentElement.dataset.theme==='dark',L=at(HOUR()),age=sunAge(G,calm),ez=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x)},tn=NY?1-ez((age-4)/8)*(dk?.36:1):dk?1:0,td=NY?(dk?0:ez((age-9)/8)*.45):dk||L[0]>.5?0:L[1];document.body.classList.toggle('nightsky',!dk&&tn>.45);if(NY){gl.uniform1f(main.u('since'),age);gl.uniform1f(main.u('segn'),YEAR.length/4);gl.uniform4fv(main.u('seg[0]'),YEAR)}gl.uniform1f(main.u('lost'),cv.dataset.lost===undefined?0:1);if(n===null||calm){n=tn;d=td}n+=(tn-n)*.04;d+=(td-d)*.04;
-  const A=G.w/G.h,I=K.r;let sx=1,sy=1;if(A>I)sy=I/A;else sx=A/I;const z=A>I&&K.z||.97;sx*=z;sy*=z;gl.uniform2f(main.u('sc'),sx,sy);gl.uniform2f(main.u('off'),Math.min(1-sx,Math.max(0,(A>I?K.cw||.5:K.cx)-sx/2))+gx*.008,(1-sy)*(SNOWY&&A>2.4&&!K.photo?.7:K.oy));gl.uniform1f(main.u('ratio'),K.r);gl.uniform2f(main.u('sun'),...(K.sun||[-1,-1]));gl.uniform2f(main.u('water'),...(K.water||[-1,-1]));for(const k of['sky','lift','sway','photo'])gl.uniform1f(main.u(k),K[k]||0);gl.uniform1f(main.u('night'),n);gl.uniform1f(main.u('day'),d);gl.uniform1f(main.u('wake'),calm?1:T0===null?0:Math.min(1,(T-T0)/.9));gl.uniform1i(main.u('pic'),0);gl.uniform1i(main.u('nz'),1)}});
+  const A=G.w/G.h,I=K.r;let sx=1,sy=1;if(A>I)sy=I/A;else sx=A/I;const z=A>I&&K.z||.97;sx*=z;sy*=z;gl.uniform2f(main.u('sc'),sx,sy);gl.uniform2f(main.u('off'),Math.min(1-sx,Math.max(0,(A>I?K.cw||.5:K.cx)-sx/2))+gx*.008,(1-sy)*(SNOWY&&A>2.4&&!K.photo?.7:K.oy));gl.uniform1f(main.u('ratio'),K.r);gl.uniform2f(main.u('sun'),...(K.sun||[-1,-1]));gl.uniform2f(main.u('water'),...(K.water||[-1,-1]));for(const k of['sky','lift','sway','photo'])gl.uniform1f(main.u(k),K[k]||0);gl.uniform1f(main.u('night'),n);gl.uniform1f(main.u('day'),d);gl.uniform1f(main.u('wake'),calm?1:T0===null?0:Math.min(1,(T-T0)/.9));gl.uniform1i(main.u('pic'),0);gl.uniform1i(main.u('nz'),1);gl.uniform1f(main.u('whole'),cv.dataset.whole?1:0)}});
  if(!G)still();onpointermove=e=>{if(e.pointerType!=='touch')mx=e.clientX/innerWidth*2-1}}
 
 // Movement, with GSAP. Nothing inside an essay's text moves, and none of this runs for readers who ask their device for less motion.
@@ -271,6 +271,33 @@ const EXTRA=(()=>{const on=!matchMedia('(prefers-reduced-motion:reduce)').matche
  function sign(){const s=document.querySelector('.sign');if(!s)return;const t=document.createElement('span');t.append(...s.childNodes);s.insertAdjacentHTML('afterbegin',COMMA);s.querySelector('path').setAttribute('pathLength','1');s.append(t);s.classList.add('draw');const o=new IntersectionObserver(e=>{if(e.some(i=>i.isIntersecting)){s.classList.add('go');o.disconnect()}},{rootMargin:'0px 0px -12% 0px'});o.observe(s)}
  me.enter=v=>{if(v==='home')flock();if(v==='essay')sign()};return me})();
 
+// Sit here a while: the words go, the painting fills the screen, and there is quiet sound if the reader wants it.
+const SIT=(()=>{const $=(s,r=document)=>r.querySelector(s),calm=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;let box=null,home=null,held=[],idle=0,air=null,lock=null,busy=false;
+ // All sound is made here from noise, so nothing is downloaded. Rain in the monsoon, wind over snow, and otherwise a breeze, with crickets when it is dark.
+ function sound(){const C=new(window.AudioContext||webkitAudioContext),R=C.sampleRate,all=C.createGain(),lim=C.createDynamicsCompressor();all.gain.value=0;all.connect(lim).connect(C.destination);
+  const loop=(secs,fill)=>{const n=Math.floor(secs*R),b=C.createBuffer(2,n,R);for(let c=0;c<2;c++)fill(b.getChannelData(c),n,c);const s=C.createBufferSource();s.buffer=b;s.loop=true;s.start();return s};
+  const filt=(type,f,q=.7)=>{const x=C.createBiquadFilter();x.type=type;x.frequency.value=f;x.Q.value=q;return x},gain=v=>{const g=C.createGain();g.gain.value=v;return g},chain=(...a)=>{a.reduce((x,y)=>(x.connect(y),y)).connect(all)};
+  // smooth noise whose end runs into its start, so the loop is never heard
+  const soft=k=>(d,n)=>{const o=Math.floor(R*.5),t=new Float32Array(n+o);let v=0,m=0;for(let i=0;i<n+o;i++){v=v*k+(Math.random()*2-1)*(1-k);t[i]=v}for(let i=0;i<n;i++)d[i]=i<o?t[i]*(i/o)**.5+t[n+i]*(1-i/o)**.5:t[i];for(let i=0;i<n;i++)m=Math.max(m,Math.abs(d[i]));for(let i=0;i<n;i++)d[i]/=m};
+  const slow=(param,by,...hz)=>hz.forEach(h=>{const o=C.createOscillator(),g=gain(by/hz.length);o.frequency.value=h;o.connect(g).connect(param);o.start()});
+  const wind=(level,f)=>{const b=filt('bandpass',f,.55),g=gain(level);slow(g.gain,level*.6,.061,.103);slow(b.frequency,f*.35,.047,.083);chain(loop(9,soft(.985)),b,g)};
+  if(WET){chain(loop(7,soft(.35)),filt('highpass',320),filt('lowpass',3000,.4),gain(.22));chain(loop(6,soft(.99)),filt('lowpass',320),gain(.20));
+   chain(loop(8,(d,n)=>{for(let k=0;k<1500;k++){const at=Math.floor(Math.random()*(n-900)),f=1400+Math.random()*3600,a=(.03+Math.random()**5*.30);for(let i=0;i<800;i++)d[at+i]+=a*Math.exp(-i/110)*Math.sin(i*f*6.283/R)}}),gain(.22))}
+  else if(SNOWY){wind(.42,260);wind(.10,900)}
+  else{wind(.40,340);wind(.07,2100);if(document.documentElement.dataset.theme==='dark'||HOUR()<6||HOUR()>19)chain(loop(11,(d,n,c)=>{[[4150,.62,.8],[4480,.83,.35],[3890,1.07,.55]].forEach(([f,every,pan],k)=>{for(let t=.2+k*.27;t<10.6;t+=every*(1+Math.random()*.25)){if(Math.random()<.18)continue;for(let q=0;q<3;q++){const at=Math.floor((t+q*.045)*R),len=Math.floor(.027*R),a=.5*(c?pan:1-pan);for(let i=0;i<len&&at+i<n;i++)d[at+i]+=a*Math.sin(i/len*3.1416)**2*Math.sin(i*f*6.283/R)}}})}),gain(.06))}
+  const to=(v,s)=>{const t=C.currentTime;all.gain.cancelScheduledValues(t);all.gain.setValueAtTime(all.gain.value,t);all.gain.linearRampToValueAtTime(v,t+s)};
+  return{on(){C.resume();to(.8,2.5)},off(){to(0,.8)},end(){to(0,.7);setTimeout(()=>C.close(),900)},hide(h){h?C.suspend():C.resume()}}}
+ const wakeUp=()=>{if(!box)return;box.classList.remove('still-now');clearTimeout(idle);idle=setTimeout(()=>{if(box&&!box.contains(document.activeElement?.matches(':focus-visible')?document.activeElement:null))box.classList.add('still-now')},4200)};
+ const awake=async()=>{try{if(box&&!document.hidden)lock=await navigator.wakeLock?.request('screen')}catch{}};
+ function open(){if(box||busy)return;const cv=$('#main canvas:not(.end canvas)');if(!cv)return;home=cv.parentNode;held=[...home.children].filter(x=>x.tagName==='CANVAS');
+  box=document.createElement('dialog');box.className='sitting shut';box.setAttribute('aria-label','Sit here a while');box.innerHTML='<p class="hush" tabindex="-1" autofocus>Stay as long as you like.</p><div class="ways"><button type="button" class="hear" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="w" d="M15.5 9.5a4 4 0 0 1 0 5M18 7a7.5 7.5 0 0 1 0 10"/></svg><span></span></button><button type="button" class="leave">Back to the essays</button></div>';
+  const hear=$('.hear',box),say=on=>{hear.setAttribute('aria-pressed',on);$('span',hear).textContent=on?'Sound on':'Sound off';$('.w',hear).style.opacity=on?1:.15};say(false);
+  document.body.append(box);cv.dataset.whole=1;box.prepend(...held);box.showModal();document.documentElement.style.overflow='hidden';dispatchEvent(new Event('resize'));setTimeout(()=>box?.classList.remove('shut'),calm()?0:120);setTimeout(()=>$('.hush',box||document)&&($('.hush',box).style.opacity=0),5200);
+  let on=false;hear.onclick=()=>{on=!on;try{air??=sound();on?air.on():air.off();say(on)}catch{hear.remove()}};$('.leave',box).onclick=()=>history.state?.sit?history.back():close();
+  box.addEventListener('cancel',e=>{e.preventDefault();$('.leave',box).click()});for(const e of['pointermove','pointerdown','keydown','focusin'])box.addEventListener(e,wakeUp);history.pushState({sit:1},'');awake();wakeUp()}
+ function close(){if(!box||busy)return;busy=true;clearTimeout(idle);air?.end();air=null;lock?.release?.().catch(()=>{});lock=null;const b=box;b.classList.add('shut');setTimeout(()=>{delete held[0].dataset.whole;home.prepend(...held);b.close();b.remove();box=null;busy=false;document.documentElement.style.overflow='';dispatchEvent(new Event('resize'));$('.sit')?.focus({preventScroll:true})},calm()?0:450)}
+ addEventListener('popstate',()=>close());document.addEventListener('visibilitychange',()=>{air?.hide(document.hidden);awake()});
+ return{ready(){const b=$('.sit');if(!b)return;b.onclick=open;$('.hero').addEventListener('click',e=>{if(e.target.tagName==='CANVAS'&&b.classList.contains('on'))open()})},sound}})();
 // Start the page.
 (()=>{const root=document.documentElement,$=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)],v=document.body.dataset.view;
  const label=()=>{$$('.theme').forEach(b=>{b.setAttribute('aria-label',root.dataset.theme==='dark'?'Switch to light':'Switch to dark');$('.word',b).textContent=root.dataset.theme==='dark'?'Light':'Dark'});$('meta[name=theme-color]').content=root.dataset.theme==='dark'?'#0f1116':'#ffffff'};label();
@@ -287,4 +314,4 @@ const EXTRA=(()=>{const on=!matchMedia('(prefers-reduced-motion:reduce)').matche
  addEventListener('keydown',e=>{if(e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName)){e.preventDefault();location.href=$('[data-nav=search]').href}});
  if(v==='essay'){const a=$('.read');READ.enter({slug:a.dataset.slug,url:a.dataset.url,title:$('h1',a).textContent})}
  if(v==='search')bindSearch(new URLSearchParams(location.search).get('q'));
- if(SNOWY)footSnow();if($('#main canvas:not(.end canvas)'))paint();MOTION.enter(v);EXTRA.enter?.(v)})();
+ if(SNOWY)footSnow();if($('#main canvas:not(.end canvas)'))paint();MOTION.enter(v);EXTRA.enter?.(v);if(v==='home')SIT.ready()})();
