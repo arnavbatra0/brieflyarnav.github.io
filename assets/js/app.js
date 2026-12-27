@@ -340,6 +340,8 @@ const SIT=(()=>{const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[.
 (()=>{const root=document.documentElement,$=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)],v=document.body.dataset.view;
  const label=()=>{$$('.theme').forEach(b=>{b.setAttribute('aria-label',root.dataset.theme==='dark'?'Switch to light':'Switch to dark');$('.word',b).textContent=root.dataset.theme==='dark'?'Light':'Dark'});$('meta[name=theme-color]').content=root.dataset.theme==='dark'?'#0f1116':'#ffffff'};label();
  $$('.theme').forEach(b=>b.onclick=()=>{root.dataset.theme=root.dataset.theme==='dark'?'light':'dark';try{localStorage.setItem('ba-theme',root.dataset.theme)}catch{}label()});
+ // Email links. Not every computer opens a mail app, so a tap on a button also copies the address and shows it.
+ $$('[data-mail]').forEach(a=>{const to=a.dataset.mail+'@'+a.dataset.at,button=a.classList.contains('ghost'),was=a.textContent;a.href='mailto:'+to;if(!button){a.textContent=to;return}let t;a.addEventListener('click',()=>{navigator.clipboard?.writeText(to).catch(()=>{});a.textContent=to;clearTimeout(t);t=setTimeout(()=>a.textContent=was,6000)})});
  // Long lists show 12 essays, then a button for the rest.
  const box=$('[data-more]'),k=box?[...box.children]:[];if(k.length>12){k.slice(12).forEach(x=>x.hidden=true);const b=document.createElement('button');b.className='morebtn';b.textContent=`Show the other ${k.length-12}`;b.onclick=()=>{k.forEach(x=>x.hidden=false);b.remove();$('a',k[12]).focus()};box.after(b)}
  titleCards(document);
