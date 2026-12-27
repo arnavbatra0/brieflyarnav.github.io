@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
+<?xml-stylesheet type="text/css" href="https://brieflyarnav.in/assets/css/feed.css"?>
+<!-- Publii's own feed, unchanged, plus the line above and the script below. Feed apps ignore both; a browser shows a proper page. -->
 <feed xmlns="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/">
     <title>Briefly, Arnav</title>
+    <script xmlns="http://www.w3.org/1999/xhtml" src="https://brieflyarnav.in/assets/js/feed.js?v&#x3D;b49e0585f6dd7fb27d5acb86f00bf307" defer="defer"></script>
     <link href="https://brieflyarnav.in/feed.xml" rel="self" />
     <link href="https://brieflyarnav.in" />
     <updated>2026-10-10T12:30:00+05:30</updated>

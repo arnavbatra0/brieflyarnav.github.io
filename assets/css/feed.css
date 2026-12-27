@@ -1,0 +1,3 @@
+/* The RSS feed opened in a browser. feed.js turns it into a full page; without JavaScript this still shows the titles tidily. */
+feed{display:block;min-height:100vh;box-sizing:border-box;padding:4rem 1.25rem;background:#0f1116;color:#f3f0ea;font:400 1.125rem/1.6 system-ui,sans-serif}
+feed>*{display:none}feed>title{display:block;font-size:2rem;max-width:40rem;margin:0 auto 1.5rem}feed>entry{display:block;max-width:40rem;margin:.8rem auto}entry>*{display:none}entry>title{display:block}
