@@ -6,31 +6,51 @@ function titleCards(box){box.querySelectorAll('.pic img').forEach(i=>{const look
 
 // Small WebGL2 helper: one full-size shader, with an optional second pass for sparks.
 window.GLX=(cv,frag,extra)=>{const gl=cv.getContext('webgl2',{alpha:true,premultipliedAlpha:true,antialias:false,powerPreference:'low-power'});if(!gl)return null;
-const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(o));return o};
+const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);return o};
+// Preparing the painting can take seconds on a first visit, so it happens in the background: nothing here waits for the answer.
+const quiet=gl.getExtension('KHR_parallel_shader_compile');let made=false;const prepared=()=>{if(made)return true;if(quiet&&!gl.getProgramParameter(main.p,quiet.COMPLETION_STATUS_KHR))return false;if(!gl.getProgramParameter(main.p,gl.LINK_STATUS))console.error(gl.getProgramInfoLog(main.p));return made=true};
 const prog=(v,f)=>{const p=gl.createProgram();gl.attachShader(p,sh(gl.VERTEX_SHADER,v));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,f));gl.linkProgram(p);const u={};return{p,u:n=>u[n]??=gl.getUniformLocation(p,n)}};
-const H='#version 300 es\nprecision highp float;\n',N='float hh(vec2 p){uvec2 q=uvec2(ivec2(floor(p)))*uvec2(1597334673u,3812015801u);uint n=(q.x^q.y)*1597334673u;n^=n>>15;n*=2246822519u;n^=n>>13;return float(n)*(1./4294967295.);}float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hh(i),hh(i+vec2(1,0)),f.x),mix(hh(i+vec2(0,1)),hh(i+vec2(1,1)),f.x),f.y);}float fb(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*ns(p);p=mat2(1.6,1.2,-1.2,1.6)*p+7.1;a*=.5;}return s;}\n';
+const H='#version 300 es\nprecision highp float;\n',N='float hh(vec2 p){uvec2 q=uvec2(ivec2(floor(p)))*uvec2(1597334673u,3812015801u);uint n=(q.x^q.y)*1597334673u;n^=n>>15;n*=2246822519u;n^=n>>13;return float(n)*(1./4294967295.);}uniform sampler2D nz;float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return textureLod(nz,(i+f+.5)/256.,0.).r;}float fb(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*ns(p);p=mat2(1.6,1.2,-1.2,1.6)*p+7.1;a*=.5;}return s;}\n';
 const main=prog(H+'void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}',H+N+'uniform vec2 res;uniform float time,dpr,dark;out vec4 o;\n'+frag);
+// The same random numbers as hh(), worked out once here and kept in a small picture. The painting is then much quicker to prepare.
+const grain=new Uint8Array(65536);for(let y=0;y<256;y++)for(let x=0;x<256;x++){const a=Math.imul(x,1597334673),b=Math.imul(y,3812015801);let n=Math.imul(a^b,1597334673);n^=n>>>15;n=Math.imul(n,2246822519);n^=n>>>13;grain[y*256+x]=(n>>>0)/4294967295*255}
+{const t=gl.createTexture();gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,t);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,256,256,0,gl.RED,gl.UNSIGNED_BYTE,grain);gl.pixelStorei(gl.UNPACK_ALIGNMENT,4);for(const[k,v]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.REPEAT],[gl.TEXTURE_WRAP_T,gl.REPEAT]])gl.texParameteri(gl.TEXTURE_2D,k,v)}
 const none=gl.createVertexArray(),G={gl,H,N,prog,main,w:0,h:0,dpr:1,
  tex(unit,img){const t=gl.createTexture();gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([200,200,200,255]));for(const[k,v]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.MIRRORED_REPEAT],[gl.TEXTURE_WRAP_T,gl.MIRRORED_REPEAT]])gl.texParameteri(gl.TEXTURE_2D,k,v);if(img){const i=new Image;i.onload=()=>{gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,t);try{gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,i);}catch{G.fail?.();return}G.ready=1;G.once()};i.src=img}return t}};
 let raf=0,t0=performance.now();const calm=matchMedia('(prefers-reduced-motion:reduce)');
 G.once=()=>{if(!raf)raf=requestAnimationFrame(frame)};
 function frame(now){raf=0;if(!cv.isConnected){gl.getExtension('WEBGL_lose_context')?.loseContext();return}
+ if(!prepared()){setTimeout(G.once,50);return}
  const r=cv.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,innerWidth<760?1.5:1.35),w=Math.round(cv.clientWidth*d),h=Math.round(cv.clientHeight*d);if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}G.w=cv.clientWidth;G.h=cv.clientHeight;G.dpr=d;
- const on=r.bottom>0&&r.top<innerHeight;if(on){gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.disable(gl.BLEND);gl.useProgram(main.p);gl.bindVertexArray(none);gl.uniform2f(main.u('res'),G.w,G.h);gl.uniform1f(main.u('dpr'),d);const T=calm.matches?8:(now-t0)/1000;gl.uniform1f(main.u('time'),T);gl.uniform1f(main.u('dark'),document.documentElement.dataset.theme==='dark'?1:0);extra.set(G,T,calm.matches);gl.drawArrays(gl.TRIANGLES,0,3);extra.after?.(G,T,calm.matches)}
+ const on=r.bottom>0&&r.top<innerHeight;if(on){gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.disable(gl.BLEND);gl.useProgram(main.p);gl.bindVertexArray(none);gl.uniform2f(main.u('res'),G.w,G.h);gl.uniform1f(main.u('dpr'),d);const T=calm.matches?8:(now-t0)/1000;gl.uniform1f(main.u('time'),T);gl.uniform1f(main.u('dark'),document.documentElement.dataset.theme==='dark'?1:0);extra.set(G,T,calm.matches);gl.drawArrays(gl.TRIANGLES,0,3);if(G.ready&&!G.shown){G.shown=1;extra.shown?.()}extra.after?.(G,T,calm.matches)}
  if(!calm.matches&&on)raf=requestAnimationFrame(frame)}
 addEventListener('scroll',G.once,{passive:true});addEventListener('resize',G.once);document.addEventListener('click',()=>setTimeout(G.once,30));G.once();return G};
 
 // The holiday season: it turns itself on and off by the reader's own date. Out of season none of this is loaded into the painting.
 // Christmas, 20 to 30 December: snow, snowman, cottage and the lit tree. New Year, 31 December to 2 January: the year in stars, then the first sunrise.
 // Winter, 3 January to 5 February: the snow stays; the tree and the snowman are gone.
+// Monsoon, 27 June to 25 September (the Met Department's normal dates for Delhi): soft rain, low clouds, mist and rings in the water.
 // To try another day: ?date=2026-12-25
 const TODAY=(()=>{const q=new URLSearchParams(location.search).get('date'),d=q?new Date(q+'T12:00'):new Date;return isNaN(d)?new Date:d})();
-const SEASON=(()=>{const m=TODAY.getMonth()+1,d=TODAY.getDate();return m===12&&d>=20&&d<=30?'christmas':m===12&&d===31||m===1&&d<=2?'newyear':m===1||m===2&&d<=5?'winter':''})();
+const SEASON=(()=>{const m=TODAY.getMonth()+1,d=TODAY.getDate();return m===12&&d>=20&&d<=30?'christmas':m===12&&d===31||m===1&&d<=2?'newyear':m===1||m===2&&d<=5?'winter':m===6&&d>=27||m===7||m===8||m===9&&d<=25?'monsoon':''})(),WET=SEASON==='monsoon',SNOWY=!!SEASON&&!WET;
 const NY=SEASON==='newyear',GREETING=NY?'Happy New Year':'';
-document.body.classList.toggle('snowy',!!SEASON);
+document.body.classList.toggle('snowy',SNOWY);
 const YEAR=(()=>{const P=['5,0 9.5,4 9.5,12 4.5,16 .5,11.5 .5,4.5 5,0','1.5,3 5.5,0 5,16','.5,3.5 5,0 9.5,4 6,9 .5,16 10,15.5','1,1.5 6,0 9,4 4.5,7.5 9.5,11.5 5.5,16 .5,14','7,16 7,0 .5,10.5 10,10.5','9,0 2,.5 1,7 6.5,6.5 9.5,11 5.5,16 .5,14.5','8,0 2.5,6 .5,11.5 4.5,16 9.5,12 5.5,7.5 1.2,9.5','.5,0 9.5,.5 3.5,16','5,7.5 1,4 5,0 9,4 5,7.5 9.5,12 5,16 .5,12 5,7.5','9,6 4,8 .5,4 4.5,0 9,3.5 9,6 7,16'],
  t=TODAY,y=String(t.getFullYear()+(t.getMonth()>5?1:0)),o=[];[...y].forEach((c,i)=>{const p=P[c].split(' ').map(s=>s.split(',').map(Number)),X=-.2425+i*.1325,at=a=>[X+a[0]*.00875,.205+a[1]*.00875+[.006,-.004,.005,-.006][i%4]];for(let j=1;j<p.length;j++)o.push(...at(p[j-1]),...at(p[j]))});return new Float32Array(o)})();
-const SNOW=!SEASON?{decl:'',hush:'lost',under:'',over:'',fade:'.56,.90'}:{hush:NY?'1.':'lost',fade:'.65,.92',
+const RAIN={hush:'1.',fade:'.64,.94',under:'',over:'if(photo<.5)k=monsoon(k,v,p,s,night);',decl:`
+float rain(vec2 p){float a=0.;for(int i=0;i<3;i++){float f=float(i),w=mix(34.,13.,f/2.),len=mix(210.,95.,f/2.),x=p.x+p.y*.11+f*71.,id=floor(x/w),h=hh(vec2(id,f*17.+3.)),y=p.y/len-time*mix(3.1,2.1,f/2.)*(.85+.3*h)+h*31.,cell=floor(y),r=hh(vec2(id+f*9.,cell)),fx=fract(x/w)-.2-.6*r,fy=fract(y);
+ a+=step(.50,r)*smoothstep(mix(1.05,.70,f/2.)/w,.0,abs(fx))*smoothstep(.0,.35,fy)*smoothstep(.62,.50,fy)*mix(.42,.20,f/2.);}return a;}
+float rings(vec2 v){float a=0.;for(int i=0;i<3;i++){float f=float(i);vec2 q=vec2(v.x*ratio,v.y*3.4)*mix(17.,30.,f/2.)+f*7.3,id=floor(q),c=fract(q)-.5;float h=hh(id+f*13.),t=fract(time*(.42+.25*h)+h*9.),e=length(c-(vec2(hh(id+5.),hh(id+8.))-.5)*.4);a+=smoothstep(.05,.0,abs(e-t*.42))*(1.-t)*step(.35,hh(id+floor(time*(.42+.25*h)+h*9.)));}return a;}
+vec3 monsoon(vec3 k,vec2 v,vec2 p,vec2 s,float nt){float l=dot(k,vec3(.3,.59,.11)),land=smoothstep(.60,.68,v.y),up=1.-smoothstep(.50,.635,v.y);
+ k=mix(k,vec3(l)*mix(vec3(.90,.98,1.06),vec3(.80,.92,1.15),nt),.62);k*=mix(vec3(.86),vec3(.80,1.04,.84),land);
+ float a=fb(vec2(v.x*3.1+time*.010,v.y*6.5)),b=fb(vec2(v.x*8.-time*.016,v.y*17.+a*3.)),d=smoothstep(.26,.66,a*.68+b*.32+(.30-v.y)*.42);
+ vec3 cl=mix(mix(vec3(.33,.37,.43),vec3(.70,.73,.76),smoothstep(.22,.74,b*.6+a*.4)),mix(vec3(.060,.078,.130),vec3(.185,.220,.330),smoothstep(.25,.75,b*.6+a*.4)),nt);
+ k=mix(k,cl,up*(.55+.40*d));float g=length((v-sun)*vec2(ratio,1.)*vec2(.8,1.25));k+=(1.-lost)*mix(vec3(1.,.80,.58)*.26,vec3(.62,.74,1.)*.17,nt)*exp(-g*4.6)*(.75+.5*b);
+ vec3 mist=mix(vec3(.72,.76,.79),vec3(.17,.205,.30),nt);k=mix(k,mist,(exp(-pow((v.y-.615)/.040,2.))*.62+.10*land)*(.7+.6*a));
+ k+=rings(v)*smoothstep(.70,.80,v.y)*mix(vec3(.34),vec3(.20,.24,.34),nt);
+ return k+rain(p)*mix(vec3(.46,.49,.52),vec3(.40,.47,.63),nt)*(.75+.25*s.y);}
+`};
+const SNOW=!SEASON?{decl:'',hush:'lost',under:'',over:'',fade:'.56,.90'}:WET?RAIN:{hush:NY?'1.':'lost',fade:'.65,.92',
 under:'if(photo<.5)c=season(snowOn(noHay(c,u),u),v);',
 over:'if(photo<.5){k=hearth(k,v,night);'+(NY?'k=sunrise(k,v);k=mix(k,yearStars(k,v),1.-smoothstep(5.6,8.4,since));':SEASON==='christmas'?'k=tree(k,v);':'')+'}k=mix(k,vec3(.97,.98,1.),flakes(p)*.92);',
 decl:`
@@ -145,10 +165,13 @@ void main(){vec2 p=gl_FragCoord.xy/dpr;p.y=res.y-p.y;vec2 s=p/res,u=off+s*sc,v=u
  float e=(fb(vec2(s.x*3.5+time*.015,s.y*3.))-.47)*.20;float m=1.-smoothstep(${SNOW.fade},s.y+e+.05*cos((s.x-.5)*6.));o=vec4(mix(G,k,m)+(hh(p)-.5)*.012,1.)*smoothstep(0.,1.,wake);}`;
 // The New Year sunrise plays once on the homepage. Everywhere else the sun is already up.
 let dawn=0;const sunAge=(G,calm)=>{if(calm||document.body.dataset.view!=='home')return 20;if(!G.ready)return 0;dawn||=performance.now();return(performance.now()-dawn)/1000};
-function paint(){const still=()=>{if(cv.isConnected)cv.outerHTML=`<img class="still" src="${ASSETS}img/marsh.webp" alt="">`};const cv=document.querySelector('#main canvas:not(.end canvas)'),id=cv.dataset.pic||art(),K=ART[id];let made=0,T0=null,mx=0,gx=0,n=null,d=0;
- const G=GLX(cv,FR,{set(G,T,calm){const{gl,main}=G;if(!made){made=1;G.fail=still;G.tex(0,ASSETS+'img/marsh.webp');G.once()}if(G.ready&&T0===null)T0=T;gx+=(mx-gx)*.04;
+function paint(){
+ // If the painting is not ready quickly, show a still copy of it and fade over when it is.
+ let wait=setTimeout(()=>{wait=null;if(!cv.isConnected||shown)return;soon=document.createElement('img');soon.className='still soon';soon.alt='';soon.src=ASSETS+'img/marsh.webp';cv.after(soon)},400),soon=null,shown=false;
+ const still=()=>{if(cv.isConnected)cv.outerHTML=`<img class="still" src="${ASSETS}img/marsh.webp" alt="">`};const cv=document.querySelector('#main canvas:not(.end canvas)'),id=cv.dataset.pic||art(),K=ART[id];let made=0,T0=null,mx=0,gx=0,n=null,d=0;
+ const G=GLX(cv,FR,{shown(){shown=true;clearTimeout(wait);if(soon){soon.classList.add('go');setTimeout(()=>soon.remove(),1300)}},set(G,T,calm){const{gl,main}=G;if(!made){made=1;G.fail=still;G.tex(0,ASSETS+'img/marsh.webp');G.once()}if(G.ready&&T0===null)T0=T;gx+=(mx-gx)*.04;
   const dk=document.documentElement.dataset.theme==='dark',L=at(HOUR()),age=sunAge(G,calm),ez=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x)},tn=NY?1-ez((age-4)/8)*(dk?.36:1):dk?1:0,td=NY?(dk?0:ez((age-9)/8)*.45):dk||L[0]>.5?0:L[1];document.body.classList.toggle('nightsky',!dk&&tn>.45);if(NY){gl.uniform1f(main.u('since'),age);gl.uniform1f(main.u('segn'),YEAR.length/4);gl.uniform4fv(main.u('seg[0]'),YEAR)}gl.uniform1f(main.u('lost'),cv.dataset.lost===undefined?0:1);if(n===null||calm){n=tn;d=td}n+=(tn-n)*.04;d+=(td-d)*.04;
-  const A=G.w/G.h,I=K.r;let sx=1,sy=1;if(A>I)sy=I/A;else sx=A/I;const z=A>I&&K.z||.97;sx*=z;sy*=z;gl.uniform2f(main.u('sc'),sx,sy);gl.uniform2f(main.u('off'),Math.min(1-sx,Math.max(0,(A>I?K.cw||.5:K.cx)-sx/2))+gx*.008,(1-sy)*(SEASON&&A>2.4&&!K.photo?.7:K.oy));gl.uniform1f(main.u('ratio'),K.r);gl.uniform2f(main.u('sun'),...(K.sun||[-1,-1]));gl.uniform2f(main.u('water'),...(K.water||[-1,-1]));for(const k of['sky','lift','sway','photo'])gl.uniform1f(main.u(k),K[k]||0);gl.uniform1f(main.u('night'),n);gl.uniform1f(main.u('day'),d);gl.uniform1f(main.u('wake'),calm?1:T0===null?0:Math.min(1,(T-T0)/.9));gl.uniform1i(main.u('pic'),0)}});
+  const A=G.w/G.h,I=K.r;let sx=1,sy=1;if(A>I)sy=I/A;else sx=A/I;const z=A>I&&K.z||.97;sx*=z;sy*=z;gl.uniform2f(main.u('sc'),sx,sy);gl.uniform2f(main.u('off'),Math.min(1-sx,Math.max(0,(A>I?K.cw||.5:K.cx)-sx/2))+gx*.008,(1-sy)*(SNOWY&&A>2.4&&!K.photo?.7:K.oy));gl.uniform1f(main.u('ratio'),K.r);gl.uniform2f(main.u('sun'),...(K.sun||[-1,-1]));gl.uniform2f(main.u('water'),...(K.water||[-1,-1]));for(const k of['sky','lift','sway','photo'])gl.uniform1f(main.u(k),K[k]||0);gl.uniform1f(main.u('night'),n);gl.uniform1f(main.u('day'),d);gl.uniform1f(main.u('wake'),calm?1:T0===null?0:Math.min(1,(T-T0)/.9));gl.uniform1i(main.u('pic'),0);gl.uniform1i(main.u('nz'),1)}});
  if(!G)still();onpointermove=e=>{if(e.pointerType!=='touch')mx=e.clientX/innerWidth*2-1}}
 
 // Movement, with GSAP. Nothing inside an essay's text moves, and none of this runs for readers who ask their device for less motion.
@@ -264,4 +287,4 @@ const EXTRA=(()=>{const on=!matchMedia('(prefers-reduced-motion:reduce)').matche
  addEventListener('keydown',e=>{if(e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName)){e.preventDefault();location.href=$('[data-nav=search]').href}});
  if(v==='essay'){const a=$('.read');READ.enter({slug:a.dataset.slug,url:a.dataset.url,title:$('h1',a).textContent})}
  if(v==='search')bindSearch(new URLSearchParams(location.search).get('q'));
- if(SEASON)footSnow();if($('#main canvas:not(.end canvas)'))paint();MOTION.enter(v);EXTRA.enter?.(v)})();
+ if(SNOWY)footSnow();if($('#main canvas:not(.end canvas)'))paint();MOTION.enter(v);EXTRA.enter?.(v)})();
