@@ -1,8 +1,8 @@
 // Briefly, Arnav II. All of the site's own scripts, in one file. GSAP is loaded before it.
 const ASSETS=document.body.dataset.assets.replace(/\/*$/,'/'),VOICE=(document.body.dataset.voice||'').replace(/\/*$/,'/').replace(/^\/$/,'');
 const COMMA=document.querySelector('.mark .comma').outerHTML;
-// A picture that is a title card (one flat colour in all four corners) is shown whole on that colour, not cropped.
-function titleCards(box){box.querySelectorAll('.pic img').forEach(i=>{const look=()=>{try{const c=document.createElement('canvas'),x=c.getContext('2d',{willReadFrequently:true});c.width=60;c.height=40;x.drawImage(i,0,0,60,40);const at=[[1,1],[58,1],[1,38],[58,38],[30,1],[30,38],[1,20],[58,20]].map(p=>x.getImageData(...p,1,1).data);if(at.every(a=>[0,1,2].every(k=>Math.abs(a[k]-at[0][k])<9))){i.parentNode.classList.add('card');i.parentNode.style.setProperty('--card',`rgb(${[...at[0]].slice(0,3)})`)}}catch{}};i.complete&&i.naturalWidth?look():i.addEventListener('load',look,{once:true})})}
+// A picture that is a title card (one flat colour in all four corners and most of the edges, so ruled lines are fine) is shown whole on that colour, not cropped.
+function titleCards(box){box.querySelectorAll('.pic img').forEach(i=>{const look=()=>{try{const c=document.createElement('canvas'),x=c.getContext('2d',{willReadFrequently:true});c.width=60;c.height=40;x.drawImage(i,0,0,60,40);const at=[[1,1],[58,1],[1,38],[58,38],[30,1],[30,38],[1,20],[58,20]].map(p=>x.getImageData(...p,1,1).data);const same=a=>[0,1,2].every(k=>Math.abs(a[k]-at[0][k])<14);if(Math.max(...at[0].slice(0,3))>48&&at.slice(0,4).every(same)&&at.filter(same).length>5){i.parentNode.classList.add('card');i.parentNode.style.setProperty('--card',`rgb(${[...at[0]].slice(0,3)})`)}}catch{}};i.complete&&i.naturalWidth?look():i.addEventListener('load',look,{once:true})})}
 
 // Small WebGL2 helper: one full-size shader, with an optional second pass for sparks.
 window.GLX=(cv,frag,extra)=>{const gl=cv.getContext('webgl2',{alpha:true,premultipliedAlpha:true,antialias:false,powerPreference:'low-power'});if(!gl)return null;
@@ -342,6 +342,8 @@ const SIT=(()=>{const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[.
  $$('.theme').forEach(b=>b.onclick=()=>{root.dataset.theme=root.dataset.theme==='dark'?'light':'dark';try{localStorage.setItem('ba-theme',root.dataset.theme)}catch{}label()});
  // Email links. Not every computer opens a mail app, so a tap on a button also copies the address and shows it.
  $$('[data-mail]').forEach(a=>{const to=a.dataset.mail+'@'+a.dataset.at,button=a.classList.contains('ghost'),was=a.textContent;a.href='mailto:'+to;if(!button){a.textContent=to;return}let t;a.addEventListener('click',()=>{navigator.clipboard?.writeText(to).catch(()=>{});a.textContent=to;clearTimeout(t);t=setTimeout(()=>a.textContent=was,6000)})});
+ // The star on the homepage line leads down to its note.
+ $('.star')?.addEventListener('click',e=>{e.preventDefault();const n=$('#volume'),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;n.focus({preventScroll:true});scrollTo({top:document.documentElement.scrollHeight,behavior:calm?'auto':'smooth'});if(!calm)gsap.fromTo(n,{x:0},{keyframes:{x:[0,5,0]},duration:1.1,delay:.9,ease:'power2.out'})});
  // Long lists show 12 essays, then a button for the rest.
  const box=$('[data-more]'),k=box?[...box.children]:[];if(k.length>12){k.slice(12).forEach(x=>x.hidden=true);const b=document.createElement('button');b.className='morebtn';b.textContent=`Show the other ${k.length-12}`;b.onclick=()=>{k.forEach(x=>x.hidden=false);b.remove();$('a',k[12]).focus()};box.after(b)}
  titleCards(document);
