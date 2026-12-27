@@ -53,7 +53,13 @@ vec3 monsoon(vec3 k,vec2 v,vec2 p,vec2 s,float nt){float l=dot(k,vec3(.3,.59,.11
  k+=rings(v)*smoothstep(.70,.80,v.y)*mix(vec3(.24),vec3(.18,.22,.31),nt);
  return k+rain(p)*mix(vec3(.46,.49,.52),vec3(.40,.47,.63),nt)*(.75+.25*s.y);}
 `};
-const FLOWERS={hush:'lost',fade:'.62,.93',under:'if(photo<.5)c=mustard(c,v);',over:'if(photo<.5)k=mix(k,k*vec3(1.34,1.16,.62)+vec3(.018,.012,0.),night*smoothstep(.655,.70,v.y));',decl:`
+const FLOWERS={hush:'lost',fade:'.62,.93',under:'if(photo<.5)c=mustard(c,v);',over:'if(photo<.5)k=mix(k,moonlit(c,v),night*smoothstep(.640,.668,v.y));',decl:`
+// The field at night: soft gold under the moon, with blue mist between the rows, so nothing turns grey or black.
+vec3 moonlit(vec3 c,vec2 v){float l=dot(c,vec3(.3,.59,.11)),d=clamp((v.y-.640)/.36,0.,1.),lit=smoothstep(.06,.80,l);
+ float path=exp(-pow(abs(v.x-sun.x)*ratio/(.10+d*.42),2.)),mist=fb(vec2(v.x*3.+time*.012,v.y*9.));
+ vec3 base=mix(vec3(.205,.225,.365),vec3(.090,.104,.170),smoothstep(0.,.85,d)),bloom=mix(vec3(.330,.330,.400),vec3(.205,.205,.260),d);
+ vec3 k=mix(base,bloom,lit*.62);k+=path*(vec3(.52,.435,.20)*lit+vec3(.075,.070,.060))*mix(1.,.62,d);
+ return mix(k,vec3(.250,.270,.415),clamp(.80*exp(-d*7.)+(mist-.40)*.55*(1.-d),0.,.85));}
 vec3 mustard(vec3 c,vec2 v){
  // no haystacks in a flowering field
  vec2 a=abs(v-vec2(.3985,.650))-vec2(.040,.068),b=abs(v-vec2(.231,.665))-vec2(.0185,.034);c=mix(c,texture(pic,v+vec2(.088,0)).rgb,smoothstep(.008,.0,max(a.x,a.y*.6)));c=mix(c,texture(pic,v+vec2(.046,0)).rgb,smoothstep(.006,.0,max(b.x,b.y*.6)));
@@ -283,7 +289,7 @@ const EXTRA=(()=>{const on=!matchMedia('(prefers-reduced-motion:reduce)').matche
  // A few distant birds cross the sky, past the sun.
  let birds=0,rest=0;function flock(){cancelAnimationFrame(birds);clearTimeout(rest);const base=document.querySelector('#main canvas:not(.end canvas)');if(!base||SNOWY||WET||base.dataset.lost!==undefined)return;const c=document.createElement('canvas'),x=c.getContext('2d');c.setAttribute('aria-hidden','true');base.after(c);
   const small=innerWidth<760,B=[[0,0,1],[-26,9,.9],[-31,-10,.86],[-55,17,.8],[-60,-16,.92],[-88,6,.76]].map(([a,b,s],i)=>({a,b,s,p:i*1.7,r:6.4+i*.37})),span=small?5.2:7.5,time=small?20:26;let t0=performance.now()+4000;
-  (function frame(now){if(!c.isConnected)return;if(c.getBoundingClientRect().bottom<0){rest=setTimeout(()=>frame(performance.now()),1000);return}birds=requestAnimationFrame(frame);const w=c.clientWidth,h=c.clientHeight,d=Math.min(2,devicePixelRatio||1);if(c.width!==Math.round(w*d)){c.width=Math.round(w*d);c.height=Math.round(h*d)}x.setTransform(d,0,0,d,0,0);x.clearRect(0,0,w,h);
+  (function frame(now){if(!c.isConnected)return;if(c.getBoundingClientRect().bottom<0){rest=setTimeout(()=>frame(performance.now()),1000);return}birds=requestAnimationFrame(frame);const w=c.clientWidth,h=c.clientHeight,d=Math.min(2,devicePixelRatio||1);if(c.width!==Math.round(w*d)){c.width=Math.round(w*d);c.height=Math.round(h*d)}x.setTransform(d,0,0,d,0,0);x.clearRect(0,0,w,h);if(BLOOM&&document.documentElement.dataset.theme==='dark')return; // over the moonlit field they look like bats
    let k=(now-t0)/1000/time;if(k<0)return;if(k>1){cancelAnimationFrame(birds);const wait=70000+Math.random()*60000;t0=now+wait;rest=setTimeout(()=>frame(performance.now()),wait);return}
    // Where the sun is on this screen: the same sums as the painting itself.
    const K=ART.marsh,A=w/h;let sx=1,sy=1;if(A>K.r)sy=K.r/A;else sx=A/K.r;sx*=.97;sy*=.97;const ox=Math.min(1-sx,Math.max(0,(A>K.r?.5:K.cx)-sx/2)),oy=(1-sy)*K.oy,sun=[(K.sun[0]-ox)/sx*w,(K.sun[1]-oy)/sy*h];
@@ -294,8 +300,8 @@ const EXTRA=(()=>{const on=!matchMedia('(prefers-reduced-motion:reduce)').matche
  function sign(){const s=document.querySelector('.sign');if(!s)return;const t=document.createElement('span');t.append(...s.childNodes);s.insertAdjacentHTML('afterbegin',COMMA);s.querySelector('path').setAttribute('pathLength','1');s.append(t);s.classList.add('draw');const o=new IntersectionObserver(e=>{if(e.some(i=>i.isIntersecting)){s.classList.add('go');o.disconnect()}},{rootMargin:'0px 0px -12% 0px'});o.observe(s)}
  me.enter=v=>{if(v==='home')flock();if(v==='essay')sign()};return me})();
 
-// Sit here a while: the words drift off, the view opens out from the homepage to the whole screen in one movement, and there is quiet sound if the reader wants it.
-const SIT=(()=>{const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)],calm=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;let box=null,idle=0,air=null,lock=null,show=null,leaving=false;const me={now:null};
+// Sit here a while: the words drift off, the view opens out from the homepage to the whole screen in one movement, with quiet sound that can be turned off.
+const SIT=(()=>{const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)],calm=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;let box=null,idle=0,air=null,lock=null,show=null,leaving=false,hushed=false;const me={now:null};
  // All sound is made from noise, so nothing is downloaded. A worker does the sums, so the painting never stutters. Rain in the monsoon, wind over snow, otherwise a breeze, with crickets when it is dark.
  const SUMS=`onmessage=({data:L})=>{const R=22050;for(const[id,kind,secs,k]of L){const n=Math.floor(secs*R),out=[];for(let c=0;c<2;c++){const d=new Float32Array(n);
   if(kind==='soft'){const o=R>>1,t=new Float32Array(n+o);let v=0,m=0;for(let i=0;i<n+o;i++){v=v*k+(Math.random()*2-1)*(1-k);t[i]=v}for(let i=0;i<n;i++){d[i]=i<o?t[i]*Math.sqrt(i/o)+t[n+i]*Math.sqrt(1-i/o):t[i];m=Math.max(m,Math.abs(d[i]))}for(let i=0;i<n;i++)d[i]/=m}
@@ -317,7 +323,8 @@ const SIT=(()=>{const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[.
  function open(){if(box)return;const cv=$('.hero>canvas');if(!cv)return;const r=cv.getBoundingClientRect(),root=document.documentElement,bar=innerWidth-root.clientWidth;leaving=false;
   box=document.createElement('dialog');box.className='sitting';box.setAttribute('aria-label','Sit here a while');box.innerHTML=`<p class="hush" tabindex="-1" autofocus>${'Stay as long as you like.'.split(' ').map(w=>`<span>${w}</span>`).join(' ')}</p><div class="ways"><button type="button" class="hear" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="w" d="M15.5 9.5a4 4 0 0 1 0 5"/><path class="w" d="M18 7a7.5 7.5 0 0 1 0 10"/></svg><span>Sound off</span></button><button type="button" class="leave">Back to the essays</button></div>`;document.body.append(box);
   me.now={k:0,w:r.width,h:r.height,y:-r.top};root.style.overflow='hidden';document.body.style.paddingRight=bar?bar+'px':'';document.body.classList.add('sitting-now');box.showModal();dispatchEvent(new Event('resize'));
-  let on=false;const hear=$('.hear',box);hear.onclick=()=>{on=!on;try{air??=sound();on?air.on():air.off();hear.setAttribute('aria-pressed',on);$('span',hear).textContent=on?'Sound on':'Sound off'}catch{hear.remove()}};$('.leave',box).onclick=()=>history.state?.sit?history.back():close();
+  // The sound starts by itself, softly. If the reader turns it off, it stays off until they leave the page.
+  let on=false;const hear=$('.hear',box),turn=v=>{on=v;try{air??=sound();on?air.on():air.off();hear.setAttribute('aria-pressed',on);$('span',hear).textContent=on?'Sound on':'Sound off'}catch{hear.remove()}};hear.onclick=()=>{turn(!on);hushed=!on};if(!hushed)turn(true);$('.leave',box).onclick=()=>history.state?.sit?history.back():close();
   box.addEventListener('cancel',e=>{e.preventDefault();$('.leave',box).click()});for(const e of['pointermove','pointerdown','keydown','focusin'])box.addEventListener(e,wakeUp);history.pushState({sit:1},'');awake();show?.kill();
   if(calm()){me.now.k=1;gsap.set([...words(),...below(),'.bar'],{opacity:0});wakeUp();return}
   const W=$$('.hush span',box),B=$$('.ways button',box);gsap.set([...words(),...below(),$('.bar')],{transition:'none'});gsap.set(W,{opacity:0,y:12});gsap.set(B,{opacity:0,y:26});
