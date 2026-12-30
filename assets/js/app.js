@@ -261,10 +261,13 @@ const READ=(()=>{const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[
   const file=()=>{if(!au){au=new Audio(`${VOICE}audio/${e.slug}.mp3`);au.ontimeupdate=()=>{if(on&&au.duration)label.textContent=`Pause, ${clock(au.duration-au.currentTime)} left`};au.onended=()=>{au.currentTime=0;show(false,'Listen')};au.onpause=()=>{if(!au.ended)show(false)};au.onplay=()=>show(true);
     if('mediaSession'in navigator)navigator.mediaSession.metadata=new MediaMetadata({title:e.title,artist:'Arnav Batra',album:'Briefly, Arnav'})}
    au.play().catch(()=>{if(au?.error){au=null;device()}})};
-  b.onclick=()=>{if(on){if(mode==='file')au.pause();else{run++;speechSynthesis.cancel();show(false)}}else mode==='file'?file():device()};
+  // A small note beside the button each time listening starts: the voice is still in beta.
+  const tip=document.createElement('span');tip.className='beta';tip.textContent='Still in beta';tip.setAttribute('aria-hidden','true');b.parentNode.append(tip);let tl;
+  const hint=()=>{tl?.kill();tip.style.left=b.offsetLeft+b.offsetWidth/2+'px';const m=EXTRA.on;gsap.set(tip,{xPercent:-50});tl=gsap.timeline().fromTo(tip,{opacity:0,y:m?6:0,scale:m?.92:1},{opacity:1,y:0,scale:1,duration:m?.45:.01,ease:'back.out(2)'}).to(tip,{opacity:0,y:m?-4:0,duration:m?.5:.01,ease:'power2.in'},'+=2.2')};
+  b.onclick=()=>{if(on){if(mode==='file')au.pause();else{run++;speechSynthesis.cancel();show(false)}}else{hint();mode==='file'?file():device()}};
   // Is there a recording? The list is kept beside the recordings. Without one, the reader's own device reads the essay.
   if(canTalk())b.hidden=false;if(VOICE)fetch(VOICE+'index.json').then(r=>r.ok?r.json():{}).then(l=>{if(l[e.slug]&&!on&&!i){mode='file';b.hidden=false}}).catch(()=>{});
-  stop=()=>{run++;on=false;if(au){au.onpause=null;au.pause();au.removeAttribute('src');au=null}if(canTalk())speechSynthesis.cancel();stop=()=>{}}}
+  stop=()=>{run++;on=false;tl?.kill();tip.remove();if(au){au.onpause=null;au.pause();au.removeAttribute('src');au=null}if(canTalk())speechSynthesis.cancel();stop=()=>{}}}
  function bar(){line=document.createElement('i');line.className='readline';line.setAttribute('aria-hidden','true');document.body.append(line);const p=$('.prose');track=()=>{const r=p.getBoundingClientRect(),v=innerHeight,a=r.top-v*.5,h=r.height-v*.35;line.style.transform=`scaleX(${Math.min(1,Math.max(0,-a/Math.max(1,h)))})`};addEventListener('scroll',track,{passive:true});addEventListener('resize',track);track()}
  addEventListener('pagehide',()=>stop());
  return{enter(e){stop();if(track){removeEventListener('scroll',track);removeEventListener('resize',track);track=null}line?.remove();line=null;if(!e)return;
